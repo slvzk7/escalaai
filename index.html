@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escala Aí | Montador de Táticas Brasileirão</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --verde-campo: #2e7d32;
+            --verde-claro: #4caf50;
+            --grama-listra: rgba(0,0,0,0.1);
+            --bg-dark: #121212;
+            --bg-panel: #1e1e1e;
+            --texto: #ffffff;
+            --destaque: #00e676; /* Verde Neon */
+            --card-player: #2d2d2d;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--texto);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- HEADER --- */
+        header {
+            background: var(--bg-panel);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--destaque);
+        }
+        .logo {
+            font-family: 'Teko', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--destaque);
+            letter-spacing: 1px;
+        }
+        .logo i { margin-right: 10px; }
+
+        /* --- CONTROLES DE TÁTICA --- */
+        .tactics-bar {
+            background: #1a1a1a;
+            padding: 10px 2rem;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .tactic-select {
+            padding: 8px 15px;
+            background: var(--bg-card);
+            color: white;
+            border: 1px solid #444;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'Roboto';
+        }
+        .btn-reset {
+            padding: 8px 15px;
+            background: #d32f2f;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* --- ÁREA PRINCIPAL --- */
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden; /* Impede rolagem dupla */
+        }
+
+        /* --- CAMPO DE FUTEBOL (ESQUERDA) --- */
+        .field-container {
+            flex: 2;
+            background-color: var(--verde-campo);
+            /* Efeito de listras de grama */
+            background-image: repeating-linear-gradient(
+                0deg,
+                var(--verde-campo),
+                var(--verde-campo) 20px,
+                rgba(0,0,0,0.07) 20px,
+                rgba(0,0,0,0.07) 40px
+            );
+            position: relative;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            border-right: 3px solid #333;
+            perspective: 1000px;
+        }
+
+        .soccer-pitch {
+            width: 90%;
+            max-width: 600px;
+            height: 95%;
+            border: 3px solid rgba(255,255,255,0.7);
+            position: relative;
+            background: transparent;
+            /* Linhas do campo */
+            box-shadow: inset 0 0 0 3px rgba(255,255,255,0.2);
+        }
+        /* Linha central */
+        .soccer-pitch::after {
+            content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: 3px; background: rgba(255,255,255,0.5);
+        }
+        /* Círculo central */
+        .center-circle {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 100px; height: 100px; border: 3px solid rgba(255,255,255,0.5); border-radius: 50%;
+        }
+
+        /* Slots onde os jogadores são soltos */
+        .position-slot {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border: 2px dashed rgba(255,255,255,0.3);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: 0.3s;
+        }
+        .position-slot.drag-over { background: rgba(0, 230, 118, 0.3); border-color: var(--destaque); }
+
+        /* --- SIDEBAR DE JOGADORES (DIREITA) --- */
+        .sidebar {
+            flex: 1;
+            min-width: 350px;
+            background: var(--bg-panel);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .filters {
+            padding: 15px;
+            display: flex;
+            gap: 5px;
+            background: #151515;
+            overflow-x: auto;
+        }
+        .filter-btn {
+            padding: 8px 12px;
+            background: var(--bg-card);
+            border: 1px solid #444;
+            color: #aaa;
+            cursor: pointer;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            white-space: nowrap;
+            transition: 0.3s;
+        }
+        .filter-btn.active, .filter-btn:hover {
+            background: var(--destaque);
+            color: black;
+            font-weight: bold;
+            border-color: var(--destaque);
+        }
+
+        .players-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+            gap: 10px;
+            align-content: start;
+        }
+
+        /* --- CARD DO JOGADOR --- */
+        .player-card {
+            background: var(--card-player);
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+            cursor: grab;
+            border: 1px solid #444;
+            transition: 0.2s;
+            position: relative;
+        }
+        .player-card:hover { border-color: var(--destaque); transform: translateY(-3px); }
+        .player-card:active { cursor: grabbing; }
+
+        .player-img {
+            width: 60px; height: 60px;
+            background: #444;
+            border-radius: 50%;
+            margin: 0 auto 5px;
+            border: 2px solid var(--destaque);
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center; color: #aaa; font-size: 24px;
+        }
+        .player-img img { width: 100%; height: 100%; object-fit: cover; }
+
+        .player-name {
+            font-family: 'Teko'; font-size: 1rem; line-height: 1;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .player-team { font-size: 0.7rem; color: #aaa; margin-bottom: 5px; }
+        
+        .pos-tags { display: flex; justify-content: center; gap: 3px; flex-wrap: wrap; }
+        .pos-tag {
+            font-size: 0.6rem; padding: 2px 4px; border-radius: 4px; font-weight: bold;
+        }
+        /* Cores das posições */
+        .pos-GOL { background: #FFD700; color: black; }
+        .pos-ZAG { background: #1E88E5; }
+        .pos-LAT { background: #42A5F5; }
+        .pos-VOL { background: #EF5350; }
+        .pos-MEI { background: #FFA726; color: black; }
+        .pos-ATA, .pos-PTE, .pos-PTD, .pos-CA { background: #66BB6A; color: black; }
+
+        /* Estilo quando o jogador está no campo */
+        .position-slot .player-card {
+            width: 100%; height: 100%; border: none; background: transparent; padding: 0;
+        }
+        .position-slot .player-card .player-img { width: 50px; height: 50px; border-width: 1px; }
+        .position-slot .player-card .player-name { font-size: 0.9rem; text-shadow: 1px 1px 2px black; }
+        .position-slot .player-card .player-team,
+        .position-slot .player-card .pos-tags { display: none; } /* Esconde detalhes no campo */
+
+        /* Responsivo simples */
+        @media (max-width: 768px) {
+            main { flex-direction: column; }
+            .field-container { height: 60%; }
+            .sidebar { height: 40%; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo"><i class="fas fa-shield-alt"></i> Escala Aí</div>
+    </header>
+
+    <div class="tactics-bar">
+        <label for="formationSelect">Formação Tática:</label>
+        <select id="formationSelect" class="tactic-select">
+            <option value="4-4-2">4-4-2 Clássico</option>
+            <option value="4-3-3">4-3-3 Ofensivo</option>
+            <option value="3-5-2">3-5-2 Moderno</option>
+            <option value="5-3-2">5-3-2 Retranca</option>
+        </select>
+        <button class="btn-reset" onclick="resetField()">Limpar Campo</button>
+    </div>
+
+    <main>
+        <section class="field-container">
+            <div class="soccer-pitch" id="pitch">
+                <div class="center-circle"></div>
+                </div>
+        </section>
+
+        <section class="sidebar">
+            <div class="filters">
+                <button class="filter-btn active" data-pos="all">Todos</button>
+                <button class="filter-btn" data-pos="GOL">GOL</button>
+                <button class="filter-btn" data-pos="ZAG">ZAG</button>
+                <button class="filter-btn" data-pos="LAT">LAT</button>
+                <button class="filter-btn" data-pos="MEI">MEI/VOL</button>
+                <button class="filter-btn" data-pos="ATA">ATA/PNT</button>
+            </div>
+            
+            <div class="players-list" id="playersList" ondrop="drop(event)" ondragover="allowDrop(event)">
+                </div>
+        </section>
+    </main>
+
+    <script>
+        /* --- BANCO DE DADOS (FICTÍCIO/AMOSTRA) ---
+           IMPORTANTE: Para adicionar imagens reais, substitua o ícone <i> 
+           pela tag <img src="URL_DA_FOTO"> dentro da propriedade 'imgHtml' do jogador.
+        */
+        const playersData = [
+            // Goleiros
+            { id: 1, name: "Weverton", team: "Palmeiras", positions: ["GOL"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 2, name: "Rossi", team: "Flamengo", positions: ["GOL"], imgHtml: '<i class="fas fa-user"></i>' },
+            // Defensores
+            { id: 3, name: "G. Gómez", team: "Palmeiras", positions: ["ZAG"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 4, name: "Léo Pereira", team: "Flamengo", positions: ["ZAG"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 5, name: "Arana", team: "Atlético-MG", positions: ["LAT", "MEI"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 6, name: "Fagner", team: "Corinthians", positions: ["LAT"], imgHtml: '<i class="fas fa-user"></i>' },
+            // Meio-Campo
+            { id: 7, name: "André", team: "Fluminense", positions: ["VOL", "MEI"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 8, name: "Villasanti", team: "Grêmio", positions: ["VOL"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 9, name: "Arrascaeta", team: "Flamengo", positions: ["MEI"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 10, name: "Veiga", team: "Palmeiras", positions: ["MEI", "ATA"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 11, name: "Alan Patrick", team: "Internacional", positions: ["MEI"], imgHtml: '<i class="fas fa-user"></i>' },
+            // Atacantes
+            { id: 12, name: "Hulk", team: "Atlético-MG", positions: ["ATA", "CA"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 13, name: "Pedro", team: "Flamengo", positions: ["CA"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 14, name: "Paulinho", team: "Atlético-MG", positions: ["PTE", "ATA"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 15, name: "Endrick", team: "Palmeiras", positions: ["CA", "ATA"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 16, name: "Cano", team: "Fluminense", positions: ["CA"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 17, name: "Tiquinho", team: "Botafogo", positions: ["CA"], imgHtml: '<i class="fas fa-user"></i>' },
+             // Mais alguns para volume
+            { id: 18, name: "Murilo", team: "Palmeiras", positions: ["ZAG"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 19, name: "Piquerez", team: "Palmeiras", positions: ["LAT"], imgHtml: '<i class="fas fa-user"></i>' },
+            { id: 20, name: "Gerson", team: "Flamengo", positions: ["VOL", "MEI"], imgHtml: '<i class="fas fa-user"></i>' },
+        ];
+
+        /* --- CONFIGURAÇÃO DAS FORMAÇÕES ---
+           As coordenadas são em % (left, top). Top 90% é o goleiro, Top 10% é ataque.
+        */
+        const formations = {
+            '4-4-2': [
+                { l: 50, t: 90, role: 'GOL' }, // Goleiro
+                { l: 20, t: 75, role: 'LAT' }, { l: 40, t: 75, role: 'ZAG' }, { l: 60, t: 75, role: 'ZAG' }, { l: 80, t: 75, role: 'LAT' }, // Defesa
+                { l: 20, t: 50, role: 'MEI' }, { l: 40, t: 50, role: 'VOL' }, { l: 60, t: 50, role: 'VOL' }, { l: 80, t: 50, role: 'MEI' }, // Meio
+                { l: 35, t: 25, role: 'ATA' }, { l: 65, t: 25, role: 'ATA' }  // Ataque
+            ],
+            '4-3-3': [
+                { l: 50, t: 90, role: 'GOL' },
+                { l: 15, t: 75, role: 'LAT' }, { l: 38, t: 75, role: 'ZAG' }, { l: 62, t: 75, role: 'ZAG' }, { l: 85, t: 75, role: 'LAT' },
+                { l: 50, t: 55, role: 'VOL' }, { l: 30, t: 45, role: 'MEI' }, { l: 70, t: 45, role: 'MEI' },
+                { l: 15, t: 25, role: 'PTE' }, { l: 50, t: 20, role: 'CA' }, { l: 85, t: 25, role: 'PTD' }
+            ],
+            '3-5-2': [
+                { l: 50, t: 90, role: 'GOL' },
+                { l: 30, t: 75, role: 'ZAG' }, { l: 50, t: 75, role: 'ZAG' }, { l: 70, t: 75, role: 'ZAG' },
+                { l: 15, t: 55, role: 'LAT' }, { l: 35, t: 55, role: 'VOL' }, { l: 65, t: 55, role: 'VOL' }, { l: 85, t: 55, role: 'LAT' },
+                { l: 50, t: 40, role: 'MEI' },
+                { l: 35, t: 20, role: 'ATA' }, { l: 65, t: 20, role: 'ATA' }
+            ],
+             '5-3-2': [
+                { l: 50, t: 90, role: 'GOL' },
+                { l: 15, t: 75, role: 'LAT' },{ l: 30, t: 75, role: 'ZAG' }, { l: 50, t: 75, role: 'ZAG' }, { l: 70, t: 75, role: 'ZAG' },{ l: 85, t: 75, role: 'LAT' },
+                { l: 35, t: 50, role: 'VOL' }, { l: 50, t: 50, role: 'VOL' }, { l: 65, t: 50, role: 'VOL' },
+                { l: 35, t: 25, role: 'ATA' }, { l: 65, t: 25, role: 'ATA' }
+            ]
+        };
+
+        // --- ELEMENTOS DO DOM ---
+        const playersListEl = document.getElementById('playersList');
+        const pitchEl = document.getElementById('pitch');
+        const formationSelect = document.getElementById('formationSelect');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+
+        let currentFilter = 'all';
+
+        // --- FUNÇÕES DE RENDERIZAÇÃO ---
+
+        // 1. Renderiza a lista lateral de jogadores
+        function renderPlayersSidebar() {
+            playersListEl.innerHTML = ''; // Limpa a lista
+            
+            const filteredPlayers = playersData.filter(p => {
+                if (currentFilter === 'all') return true;
+                // Verifica se a posição do filtro está no array de posições do jogador
+                // Mapeamento de filtro para posições reais
+                if (currentFilter === 'MEI') return p.positions.includes('MEI') || p.positions.includes('VOL');
+                if (currentFilter === 'ATA') return p.positions.includes('ATA') || p.positions.includes('CA') || p.positions.includes('PTE') || p.positions.includes('PTD');
+                return p.positions.includes(currentFilter);
+            });
+
+            filteredPlayers.forEach(player => {
+                if (!isPlayerOnField(player.id)) { // Só mostra se não estiver em campo
+                   playersListEl.appendChild(createPlayerCard(player));
+                }
+            });
+        }
+
+        // Cria o elemento HTML do card do jogador
+        function createPlayerCard(player) {
+            const card = document.createElement('div');
+            card.className = 'player-card';
+            card.draggable = true;
+            card.id = 'player-' + player.id;
+            card.dataset.playerId = player.id;
+            
+            // Evento de iniciar o arraste
+            card.addEventListener('dragstart', drag);
+
+            let tagsHtml = '';
+            player.positions.forEach(pos => {
+                // Simplifica a classe de cor para o primeiro nome da posição (ex: PTE vira ATA no estilo)
+                let posClassStyle = pos;
+                if(['PTE','PTD','CA'].includes(pos)) posClassStyle = 'ATA';
+                tagsHtml += `<span class="pos-tag pos-${posClassStyle}">${pos}</span>`;
+            });
+
+            card.innerHTML = `
+                <div class="player-img">${player.imgHtml}</div>
+                <div class="player-name">${player.name}</div>
+                <div class="player-team">${player.team}</div>
+                <div class="pos-tags">${tagsHtml}</div>
+            `;
+            return card;
+        }
+
+        // 2. Renderiza os slots no campo baseado na formação
+        function renderFormation(formationName) {
+            // Remove slots antigos mas mantém o círculo central
+            const slots = pitchEl.querySelectorAll('.position-slot');
+            slots.forEach(s => s.remove());
+
+            const formation = formations[formationName];
+            formation.forEach((pos, index) => {
+                const slot = document.createElement('div');
+                slot.className = 'position-slot';
+                slot.style.left = pos.l + '%';
+                slot.style.top = pos.t + '%';
+                slot.dataset.role = pos.role;
+                slot.id = 'slot-' + index;
+                
+                // Eventos de Drop (Soltar)
+                slot.addEventListener('drop', drop);
+                slot.addEventListener('dragover', allowDrop);
+                slot.addEventListener('dragenter', dragEnter);
+                slot.addEventListener('dragleave', dragLeave);
+
+                pitchEl.appendChild(slot);
+            });
+            renderPlayersSidebar(); // Atualiza a sidebar para remover quem já estava em campo se mudar formação
+        }
+
+        // Verifica se um jogador já está em algum slot do campo
+        function isPlayerOnField(playerId) {
+             const slots = pitchEl.querySelectorAll('.position-slot');
+             for(let slot of slots) {
+                 if(slot.firstChild && slot.firstChild.dataset.playerId == playerId) {
+                     return true;
+                 }
+             }
+             return false;
+        }
+
+
+        // --- FUNÇÕES DE DRAG AND DROP (ARRASTAR E SOLTAR) ---
+
+        function allowDrop(ev) { ev.preventDefault(); }
+
+        function drag(ev) {
+            // Guarda o ID do elemento que está sendo arrastado
+            ev.dataTransfer.setData("text", ev.target.id);
+            ev.target.style.opacity = '0.5';
+        }
+        
+        // Quando entra no slot
+        function dragEnter(ev) { 
+            if(ev.target.classList.contains('position-slot')) {
+                ev.target.classList.add('drag-over'); 
+            }
+        }
+        // Quando sai do slot
+        function dragLeave(ev) { 
+             if(ev.target.classList.contains('position-slot')) {
+                ev.target.classList.remove('drag-over'); 
+             }
+        }
+
+        function drop(ev) {
+            ev.preventDefault();
+            const data = ev.dataTransfer.getData("text");
+            const draggedElement = document.getElementById(data);
+            draggedElement.style.opacity = '1';
+
+            let target = ev.target;
+
+            // Se soltou em cima de um card que já estava no slot, o alvo vira o slot pai
+            if(target.classList.contains('player-card') || target.parentNode.classList.contains('player-card')) {
+                target = target.closest('.position-slot');
+            }
+
+            // Soltou dentro de um slot no campo
+            if (target.classList.contains('position-slot')) {
+                target.classList.remove('drag-over');
+                
+                // Se já tem um jogador, devolve ele pra lista
+                if(target.firstChild) {
+                    playersListEl.appendChild(target.firstChild);
+                }
+                target.appendChild(draggedElement);
+            } 
+            // Soltou de volta na lista (removeu do campo)
+            else if (target.id === 'playersList' || target.closest('#playersList')) {
+                playersListEl.appendChild(draggedElement);
+            }
+
+            renderPlayersSidebar(); // Re-renderiza a lista lateral para atualizar quem sumiu/apareceu
+        }
+
+        function resetField() {
+            renderFormation(formationSelect.value);
+            renderPlayersSidebar();
+        }
+
+        // --- EVENT LISTENERS GERAIS ---
+
+        // Mudança de formação
+        formationSelect.addEventListener('change', (e) => {
+            renderFormation(e.target.value);
+        });
+
+        // Filtros da sidebar
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.pos;
+                renderPlayersSidebar();
+            });
+        });
+
+        // INICIALIZAÇÃO
+        renderFormation('4-4-2');
+    </script>
+</body>
+</html>
